@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="맡은 반의 수업 진도와 다음 시간 준비물을 적어 두는 개인 기록장">
+<title>수업 진도 기록장</title>
+<style>
+  :root {
+    --bg: #f6f6f4;
+    --panel: #ffffff;
+    --line: #d9d9d4;
+    --text: #1f2328;
+    --muted: #5c636b;
+    --accent: #1f5f8b;
+    --accent-dark: #174a6c;
+    --warn-bg: #fff4d6;
+    --warn-line: #e0b84f;
+    --danger: #a33a2c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  .notice {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--warn-bg);
+    border-bottom: 1px solid var(--warn-line);
+    padding: 10px 16px;
+    text-align: center;
+    font-weight: 600;
+  }
+  .notice span { font-weight: 400; color: #4a3d12; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  header.top {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 20px;
+  }
+  h1 { font-size: 1.5rem; margin: 0; }
+  h2 { font-size: 1.1rem; margin: 0 0 12px; }
+  .who { color: var(--muted); font-size: .9rem; }
+  section.card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  label { display: block; font-weight: 600; margin: 12px 0 4px; }
+  label:first-child { margin-top: 0; }
+  input, select, textarea {
+    width: 100%;
+    font: inherit;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--text);
+  }
+  textarea { min-height: 84px; resize: vertical; }
+  input:focus, select:focus, textarea:focus, button:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 1px;
+  }
+  .row { display: flex; gap: 8px; align-items: flex-end; }
+  .row > .grow { flex: 1; }
+  button {
+    font: inherit;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #fff;
+    padding: 9px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button:hover { background: var(--accent-dark); }
+  button.plain { background: #fff; color: var(--accent); }
+  button.plain:hover { background: #eef3f7; }
+  button.small { padding: 4px 10px; font-size: .85rem; }
+  button.danger { background: #fff; color: var(--danger); border-color: var(--danger); }
+  button.danger:hover { background: #fbeeec; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  .actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .hint { color: var(--muted); font-size: .88rem; margin: 6px 0 0; }
+  .msg { margin-top: 12px; font-size: .92rem; min-height: 1.2em; }
+  .msg.error { color: var(--danger); }
+  .msg.ok { color: #2d6a3e; }
+  ul.logs { list-style: none; margin: 0; padding: 0; }
+  ul.logs li { border-top: 1px solid var(--line); padding: 14px 0; }
+  ul.logs li:first-child { border-top: 0; padding-top: 0; }
+  .log-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .log-date { font-weight: 700; }
+  .log-body { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; }
+  .log-materials { margin: 6px 0 0; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+  .log-materials b { color: var(--text); font-weight: 600; }
+  .empty { color: var(--muted); margin: 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="notice" role="note">
+  학생 이름은 적지 마세요. <span>진도와 준비물처럼 수업 내용만 기록해 주세요.</span>
+</div>
+
+<main>
+  <header class="top">
+    <div>
+      <h1>수업 진도 기록장</h1>
+      <div class="who" id="who"></div>
+    </div>
+    <button class="plain" id="logoutBtn" hidden>로그아웃</button>
+  </header>
+
+  <!-- 로그인 -->
+  <section class="card" id="authView" hidden>
+    <h2>로그인</h2>
+    <form id="authForm" novalidate>
+      <label for="email">이메일</label>
+      <input id="email" type="email" autocomplete="email" required>
+      <label for="password">비밀번호</label>
+      <input id="password" type="password" autocomplete="current-password" minlength="8" required>
+      <p class="hint">처음이라면 이메일과 비밀번호(8자 이상)를 넣고 가입하기를 누르세요.</p>
+      <div class="actions">
+        <button type="submit" id="loginBtn">로그인</button>
+        <button type="button" class="plain" id="signupBtn">가입하기</button>
+      </div>
+      <div class="msg" id="authMsg" role="status"></div>
+    </form>
+  </section>
+
+  <!-- 기록 화면 -->
+  <div id="appView" hidden>
+    <section class="card">
+      <h2>맡은 반</h2>
+      <div class="row">
+        <div class="grow">
+          <label for="classSelect">반 고르기</label>
+          <select id="classSelect"></select>
+        </div>
+        <button class="danger" id="deleteClassBtn" type="button" title="이 반과 반의 기록을 모두 지웁니다">반 삭제</button>
+      </div>
+      <form id="classForm" class="row" style="margin-top:12px" novalidate>
+        <div class="grow">
+          <label for="className">새 반 추가</label>
+          <input id="className" maxlength="40" placeholder="예: 2학년 3반 국어" required>
+        </div>
+        <button type="submit">추가</button>
+      </form>
+      <div class="msg" id="classMsg" role="status"></div>
+    </section>
+
+    <section class="card" id="logFormCard">
+      <h2>오늘 수업 기록</h2>
+      <form id="logForm" novalidate>
+        <label for="lessonDate">날짜</label>
+        <input id="lessonDate" type="date" required>
+        <label for="progress">진도</label>
+        <textarea id="progress" maxlength="2000" placeholder="예: 3단원 2절 읽기, 활동지 1번까지" required></textarea>
+        <label for="materials">다음 시간 준비물</label>
+        <textarea id="materials" maxlength="1000" placeholder="예: 교과서, 색연필"></textarea>
+        <div class="actions">
+          <button type="submit" id="saveBtn">기록 저장</button>
+        </div>
+        <div class="msg" id="logMsg" role="status"></div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2 id="listTitle">최근 기록</h2>
+      <ul class="logs" id="logList"></ul>
+      <p class="empty" id="emptyMsg" hidden>아직 기록이 없어요.</p>
+    </section>
+  </div>
+</main>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+// 공개용(publishable) 키만 넣습니다. 비밀 키(secret, service_role)는 절대 넣지 마세요.
+const SUPABASE_URL = "https://oowkpmxwhwpuqegovxeu.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_hmmdSyuO9ZgRdLtuGtSvXw_nB2OWGWz";
+
+const db = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+const $ = (id) => document.getElementById(id);
+const LAST_CLASS_KEY = "class-log:last-class";
+
+let classes = [];
+let currentUser = null;
+
+function setMsg(el, text, kind) {
+  el.textContent = text || "";
+  el.className = "msg" + (kind ? " " + kind : "");
+}
+
+function todayLocal() {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
+}
+
+function formatDate(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const day = "일월화수목금토"[new Date(y, m - 1, d).getDay()];
+  return `${y}. ${m}. ${d}. (${day})`;
+}
+
+function authErrorText(error) {
+  const m = (error && error.message) || "";
+  if (/Invalid login credentials/i.test(m)) return "이메일이나 비밀번호가 맞지 않아요.";
+  if (/Email not confirmed/i.test(m)) return "아직 메일 확인 전이에요. 받은 메일의 링크를 먼저 눌러 주세요.";
+  if (/already registered/i.test(m)) return "이미 가입한 이메일이에요. 로그인해 주세요.";
+  if (/Signups not allowed/i.test(m)) return "새 가입이 막혀 있어요.";
+  if (/Password should be/i.test(m)) return "비밀번호가 너무 짧거나 단순해요.";
+  if (/rate limit/i.test(m)) return "요청이 너무 잦아요. 잠시 뒤에 다시 해 주세요.";
+  return "문제가 생겼어요: " + m;
+}
+
+// ---------- 로그인 ----------
+function readAuthInput() {
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  if (!email || !password) {
+    setMsg($("authMsg"), "이메일과 비밀번호를 모두 넣어 주세요.", "error");
+    return null;
+  }
+  return { email, password };
+}
+
+$("authForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = readAuthInput();
+  if (!input) return;
+  $("loginBtn").disabled = true;
+  const { error } = await db.auth.signInWithPassword(input);
+  $("loginBtn").disabled = false;
+  if (error) setMsg($("authMsg"), authErrorText(error), "error");
+});
+
+$("signupBtn").addEventListener("click", async () => {
+  const input = readAuthInput();
+  if (!input) return;
+  if (input.password.length < 8) {
+    setMsg($("authMsg"), "비밀번호는 8자 이상으로 정해 주세요.", "error");
+    return;
+  }
+  $("signupBtn").disabled = true;
+  const options = location.protocol.startsWith("http")
+    ? { emailRedirectTo: location.origin + location.pathname }
+    : {};
+  const { data, error } = await db.auth.signUp({ ...input, options });
+  $("signupBtn").disabled = false;
+  if (error) { setMsg($("authMsg"), authErrorText(error), "error"); return; }
+  if (!data.session) {
+    setMsg($("authMsg"), "확인 메일을 보냈어요. 메일의 링크를 누른 뒤 여기서 로그인하세요.", "ok");
+  }
+});
+
+$("logoutBtn").addEventListener("click", async () => {
+  await db.auth.signOut();
+});
+
+// ---------- 반 ----------
+async function loadClasses() {
+  const { data, error } = await db.from("classes").select("id, name").order("name");
+  if (error) { setMsg($("classMsg"), "반 목록을 못 불러왔어요: " + error.message, "error"); return; }
+  classes = data;
+  renderClassSelect();
+  await loadLogs();
+}
+
+function renderClassSelect(selectId) {
+  const sel = $("classSelect");
+  sel.replaceChildren();
+  if (classes.length === 0) {
+    const opt = new Option("먼저 아래에서 반을 추가하세요", "");
+    sel.append(opt);
+    sel.disabled = true;
+    $("deleteClassBtn").disabled = true;
+    $("logFormCard").hidden = true;
+    return;
+  }
+  sel.disabled = false;
+  $("deleteClassBtn").disabled = false;
+  $("logFormCard").hidden = false;
+  for (const c of classes) sel.append(new Option(c.name, c.id));
+  const want = selectId || localStorage.getItem(LAST_CLASS_KEY);
+  if (want && classes.some((c) => c.id === want)) sel.value = want;
+}
+
+function currentClass() {
+  return classes.find((c) => c.id === $("classSelect").value) || null;
+}
+
+$("classSelect").addEventListener("change", () => {
+  localStorage.setItem(LAST_CLASS_KEY, $("classSelect").value);
+  setMsg($("logMsg"), "");
+  loadLogs();
+});
+
+$("classForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("className").value.trim();
+  if (!name) { setMsg($("classMsg"), "반 이름을 넣어 주세요.", "error"); return; }
+  const { data, error } = await db.from("classes").insert({ name }).select("id, name").single();
+  if (error) {
+    const text = error.code === "23505" ? "같은 이름의 반이 이미 있어요." : "반을 추가하지 못했어요: " + error.message;
+    setMsg($("classMsg"), text, "error");
+    return;
+  }
+  $("className").value = "";
+  setMsg($("classMsg"), `'${data.name}' 반을 추가했어요.`, "ok");
+  classes.push(data);
+  classes.sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  localStorage.setItem(LAST_CLASS_KEY, data.id);
+  renderClassSelect(data.id);
+  await loadLogs();
+});
+
+$("deleteClassBtn").addEventListener("click", async () => {
+  const c = currentClass();
+  if (!c) return;
+  if (!confirm(`'${c.name}' 반과 이 반의 기록을 모두 지울까요? 되돌릴 수 없어요.`)) return;
+  const { error } = await db.from("classes").delete().eq("id", c.id);
+  if (error) { setMsg($("classMsg"), "반을 지우지 못했어요: " + error.message, "error"); return; }
+  setMsg($("classMsg"), `'${c.name}' 반을 지웠어요.`, "ok");
+  await loadClasses();
+});
+
+// ---------- 기록 ----------
+async function loadLogs() {
+  const list = $("logList");
+  list.replaceChildren();
+  const c = currentClass();
+  $("listTitle").textContent = c ? `${c.name} 최근 기록` : "최근 기록";
+  if (!c) { $("emptyMsg").hidden = true; return; }
+
+  const { data, error } = await db
+    .from("lesson_logs")
+    .select("id, lesson_date, progress, materials, created_at")
+    .eq("class_id", c.id)
+    .order("lesson_date", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) { setMsg($("logMsg"), "기록을 못 불러왔어요: " + error.message, "error"); return; }
+
+  $("emptyMsg").hidden = data.length > 0;
+  for (const log of data) {
+    const li = document.createElement("li");
+
+    const head = document.createElement("div");
+    head.className = "log-head";
+    const date = document.createElement("span");
+    date.className = "log-date";
+    date.textContent = formatDate(log.lesson_date);
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "danger small";
+    del.textContent = "삭제";
+    del.addEventListener("click", () => deleteLog(log));
+    head.append(date, del);
+
+    const body = document.createElement("p");
+    body.className = "log-body";
+    body.textContent = log.progress;
+
+    li.append(head, body);
+
+    if (log.materials) {
+      const mat = document.createElement("p");
+      mat.className = "log-materials";
+      const label = document.createElement("b");
+      label.textContent = "준비물 ";
+      mat.append(label, document.createTextNode(log.materials));
+      li.append(mat);
+    }
+    list.append(li);
+  }
+}
+
+async function deleteLog(log) {
+  if (!confirm(`${formatDate(log.lesson_date)} 기록을 지울까요?`)) return;
+  const { error } = await db.from("lesson_logs").delete().eq("id", log.id);
+  if (error) { setMsg($("logMsg"), "기록을 지우지 못했어요: " + error.message, "error"); return; }
+  setMsg($("logMsg"), "기록을 지웠어요.", "ok");
+  await loadLogs();
+}
+
+$("logForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const c = currentClass();
+  const lesson_date = $("lessonDate").value;
+  const progress = $("progress").value.trim();
+  const materials = $("materials").value.trim();
+  if (!c) { setMsg($("logMsg"), "먼저 반을 골라 주세요.", "error"); return; }
+  if (!lesson_date || !progress) { setMsg($("logMsg"), "날짜와 진도는 꼭 적어 주세요.", "error"); return; }
+
+  $("saveBtn").disabled = true;
+  const { error } = await db.from("lesson_logs").insert({ class_id: c.id, lesson_date, progress, materials });
+  $("saveBtn").disabled = false;
+  if (error) { setMsg($("logMsg"), "저장하지 못했어요: " + error.message, "error"); return; }
+
+  $("progress").value = "";
+  $("materials").value = "";
+  setMsg($("logMsg"), "저장했어요.", "ok");
+  await loadLogs();
+});
+
+// ---------- 화면 전환 ----------
+function showSignedOut() {
+  currentUser = null;
+  classes = [];
+  $("who").textContent = "";
+  $("logoutBtn").hidden = true;
+  $("appView").hidden = true;
+  $("authView").hidden = false;
+  $("logList").replaceChildren();
+}
+
+async function showSignedIn(user) {
+  const sameUser = currentUser && currentUser.id === user.id;
+  currentUser = user;
+  $("who").textContent = user.email;
+  $("logoutBtn").hidden = false;
+  $("authView").hidden = true;
+  $("appView").hidden = false;
+  setMsg($("authMsg"), "");
+  $("password").value = "";
+  if (!$("lessonDate").value) $("lessonDate").value = todayLocal();
+  if (!sameUser) await loadClasses();
+}
+
+db.auth.onAuthStateChange((_event, session) => {
+  // 콜백 안에서 바로 await 하지 않도록 다음 틱으로 넘깁니다.
+  setTimeout(() => {
+    if (session && session.user) showSignedIn(session.user);
+    else showSignedOut();
+  }, 0);
+});
+</script>
+</body>
+</html>
