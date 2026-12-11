@@ -102,6 +102,12 @@
   .log-materials { margin: 6px 0 0; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
   .log-materials b { color: var(--text); font-weight: 600; }
   .empty { color: var(--muted); margin: 0; }
+  .summary { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .summary h3 { font-size: .95rem; margin: 12px 0 4px; }
+  .summary h3:first-child { margin-top: 0; }
+  .summary p, .summary ol, .summary ul { margin: 0; }
+  .summary ol, .summary ul { padding-left: 1.3em; }
+  .summary .meta { color: var(--muted); font-size: .85rem; margin-top: 12px; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -172,6 +178,24 @@
         </div>
         <div class="msg" id="logMsg" role="status"></div>
       </form>
+    </section>
+
+    <section class="card" id="aiCard">
+      <h2>AI 수업 정리</h2>
+      <p class="hint" style="margin-top:0">고른 반의 최근 기록 5개를 읽고 지금까지 진도, 다음 시간에 할 일, 챙길 준비물을 정리해요. 누르면 기록 내용이 Google Gemini로 보내져요.</p>
+      <div class="actions">
+        <button type="button" id="aiBtn">AI 수업 정리</button>
+      </div>
+      <div class="msg" id="aiMsg" role="status"></div>
+      <div class="summary" id="aiResult" hidden>
+        <h3>지금까지 진도</h3>
+        <p id="aiProgress"></p>
+        <h3>다음 시간에 할 일</h3>
+        <ol id="aiSteps"></ol>
+        <h3>챙길 준비물</h3>
+        <ul id="aiMaterials"></ul>
+        <p class="meta" id="aiMeta"></p>
+      </div>
     </section>
 
     <section class="card">
@@ -287,11 +311,13 @@ function renderClassSelect(selectId) {
     sel.disabled = true;
     $("deleteClassBtn").disabled = true;
     $("logFormCard").hidden = true;
+    $("aiCard").hidden = true;
     return;
   }
   sel.disabled = false;
   $("deleteClassBtn").disabled = false;
   $("logFormCard").hidden = false;
+  $("aiCard").hidden = false;
   for (const c of classes) sel.append(new Option(c.name, c.id));
   const want = selectId || localStorage.getItem(LAST_CLASS_KEY);
   if (want && classes.some((c) => c.id === want)) sel.value = want;
@@ -304,6 +330,7 @@ function currentClass() {
 $("classSelect").addEventListener("change", () => {
   localStorage.setItem(LAST_CLASS_KEY, $("classSelect").value);
   setMsg($("logMsg"), "");
+  clearSummary();
   loadLogs();
 });
 
@@ -415,6 +442,62 @@ $("logForm").addEventListener("submit", async (e) => {
   await loadLogs();
 });
 
+// ---------- AI 수업 정리 ----------
+function clearSummary() {
+  $("aiResult").hidden = true;
+  setMsg($("aiMsg"), "");
+}
+
+function fillList(el, items, emptyText) {
+  el.replaceChildren();
+  const list = items.length ? items : [emptyText];
+  for (const text of list) {
+    const li = document.createElement("li");
+    li.textContent = text;
+    el.append(li);
+  }
+}
+
+$("aiBtn").addEventListener("click", async () => {
+  const c = currentClass();
+  if (!c) { setMsg($("aiMsg"), "먼저 반을 골라 주세요.", "error"); return; }
+  if (!location.protocol.startsWith("http")) {
+    setMsg($("aiMsg"), "AI 수업 정리는 배포된 사이트 주소에서만 쓸 수 있어요.", "error");
+    return;
+  }
+
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) { setMsg($("aiMsg"), "로그인이 필요해요.", "error"); return; }
+
+  $("aiBtn").disabled = true;
+  $("aiResult").hidden = true;
+  setMsg($("aiMsg"), `${c.name} 기록을 정리하고 있어요...`);
+  try {
+    const r = await fetch("/api/summary", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + session.access_token,
+      },
+      body: JSON.stringify({ class_id: c.id }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) { setMsg($("aiMsg"), data.error || `정리하지 못했어요. (오류 ${r.status})`, "error"); return; }
+    if (currentClass() && currentClass().id !== c.id) return; // 그사이 반을 바꿨으면 버린다
+
+    $("aiProgress").textContent = data.progress;
+    fillList($("aiSteps"), data.next_steps, "정리된 할 일이 없어요.");
+    fillList($("aiMaterials"), data.materials, "따로 챙길 준비물은 없어요.");
+    $("aiMeta").textContent = `${data.className} 최근 기록 ${data.count}개로 정리했어요. AI가 쓴 글이라 틀릴 수 있어요.`;
+    $("aiResult").hidden = false;
+    setMsg($("aiMsg"), "");
+  } catch {
+    setMsg($("aiMsg"), "서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.", "error");
+  } finally {
+    $("aiBtn").disabled = false;
+  }
+});
+
 // ---------- 화면 전환 ----------
 function showSignedOut() {
   currentUser = null;
@@ -424,6 +507,7 @@ function showSignedOut() {
   $("appView").hidden = true;
   $("authView").hidden = false;
   $("logList").replaceChildren();
+  clearSummary();
 }
 
 async function showSignedIn(user) {
